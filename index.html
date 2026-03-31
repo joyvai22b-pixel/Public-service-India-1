@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Service | MarketPlace</title>
+    
+    <link rel="manifest" href="data:application/manifest+json,{'name':'Public Service','short_name':'PublicService','start_url':'.','display':'standalone','background_color':'#ffffff'}">
+    
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-storage-compat.js"></script>
+
+    <style>
+        :root { --primary: #1e3a8a; --bg: #f1f5f9; }
+        body { font-family: 'Hind Siliguri', sans-serif; margin: 0; background: var(--bg); padding-bottom: 70px; }
+        .header { background: var(--primary); color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        
+        .container { padding: 15px; max-width: 600px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        
+        /* Language & Call */
+        .btn-lang { background: #f59e0b; border: none; padding: 5px 15px; border-radius: 20px; font-weight: bold; cursor: pointer; }
+        .btn-call { background: #10b981; color: white; text-decoration: none; padding: 10px; border-radius: 50%; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+        /* Listing Grid */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .item-card { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); position: relative; }
+        .item-card img { width: 100%; height: 120px; object-fit: cover; }
+        .item-info { padding: 10px; font-size: 13px; }
+        
+        /* Inputs */
+        input, select, textarea { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        .btn-post { background: var(--primary); color: white; border: none; width: 100%; padding: 15px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+
+        /* Navigation */
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #ddd; }
+        .nav-item { text-align: center; color: #64748b; font-size: 12px; cursor: pointer; }
+        .nav-item.active { color: var(--primary); }
+
+        #uploadSection, #adminSection { display: none; }
+        .loader { display: none; text-align: center; color: var(--primary); font-weight: bold; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <span id="brandName" style="font-size: 20px; font-weight: bold;">Public Service</span>
+    <div>
+        <a href="tel:6289071110" class="btn-call"><i class="fa fa-phone"></i></a>
+        <button class="btn-lang" onclick="toggleLang()" id="langBtn">English</button>
+    </div>
+</div>
+
+<div class="container">
+    <div id="homeSection">
+        <h3 id="homeTitle">সাম্প্রতিক বিজ্ঞাপনসমূহ</h3>
+        <div class="grid" id="mainDisplay">
+            </div>
+    </div>
+
+    <div id="uploadSection">
+        <div class="card">
+            <h2 id="upTitle">কিছু বিক্রি করতে চান?</h2>
+            <select id="cat"><option>গাড়ি</option><option>বাড়ি</option><option>ফোন</option><option>ইলেক্ট্রনিক্স</option></select>
+            <input type="text" id="pName" placeholder="পণ্যের নাম">
+            <input type="tel" id="pPhone" placeholder="আপনার নম্বর">
+            <textarea id="pAddr" placeholder="ঠিকানা"></textarea>
+            <input type="file" id="pImg" accept="image/*">
+            <div id="loading" class="loader">প্রসেসিং... অপেক্ষা করুন</div>
+            <button class="btn-post" id="upBtn" onclick="uploadData()">পোস্ট করুন</button>
+        </div>
+    </div>
+
+    <div id="adminSection">
+        <h3>এডমিন ড্যাশবোর্ড</h3>
+        <div id="adminDisplay"></div>
+    </div>
+</div>
+
+<div class="bottom-nav">
+    <div class="nav-item active" onclick="showPage('home')" id="navHome"><i class="fa fa-home"></i><br>হোম</div>
+    <div class="nav-item" onclick="showPage('upload')" id="navSell"><i class="fa fa-plus-circle"></i><br>বিক্রি করুন</div>
+    <div class="nav-item" onclick="adminLogin()" id="navAdmin"><i class="fa fa-user-lock"></i><br>এডমিন</div>
+</div>
+
+<script>
+    // Firebase Config
+    const firebaseConfig = {
+        apiKey: "AIzaSyD4L7F16TBVxYlPBcL-W1PCvibDmW48MRc",
+        authDomain: "sasta-bazaar-5a1f6.firebaseapp.com",
+        databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+        projectId: "sasta-bazaar-5a1f6",
+        storageBucket: "sasta-bazaar-5a1f6.firebasestorage.app",
+        messagingSenderId: "109171472455",
+        appId: "1:109171472455:web:16e6e5ac9d6c63e30a5962"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const storage = firebase.storage();
+
+    let lang = 'bn';
+
+    function showPage(p) {
+        document.getElementById('homeSection').style.display = p === 'home' ? 'block' : 'none';
+        document.getElementById('uploadSection').style.display = p === 'upload' ? 'block' : 'none';
+        document.getElementById('adminSection').style.display = p === 'admin' ? 'block' : 'none';
+    }
+
+    function toggleLang() {
+        if(lang === 'bn') {
+            document.getElementById('langBtn').innerText = "বাংলা";
+            document.getElementById('homeTitle').innerText = "Recent Listings";
+            document.getElementById('upTitle').innerText = "Want to sell something?";
+            document.getElementById('upBtn').innerText = "Post Now";
+            lang = 'en';
+        } else { location.reload(); }
+    }
+
+    function uploadData() {
+        const file = document.getElementById('pImg').files[0];
+        const name = document.getElementById('pName').value;
+        const phone = document.getElementById('pPhone').value;
+        if(!file || !name) return alert("তথ্য দিন");
+
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('upBtn').disabled = true;
+
+        const ref = storage.ref('psa/' + Date.now());
+        ref.put(file).then(snap => snap.ref.getDownloadURL()).then(url => {
+            db.ref('posts').push({
+                name, phone, img: url, cat: document.getElementById('cat').value, addr: document.getElementById('pAddr').value
+            }).then(() => {
+                alert("Your upload successfully. Company will contact you.");
+                location.reload();
+            });
+        });
+    }
+
+    // Real-time listener for both Home and Admin
+    db.ref('posts').on('value', (snap) => {
+        const mainDisp = document.getElementById('mainDisplay');
+        const adminDisp = document.getElementById('adminDisplay');
+        mainDisp.innerHTML = ""; adminDisp.innerHTML = "";
+        
+        snap.forEach(child => {
+            const data = child.val();
+            const key = child.key;
+            
+            // Home Display
+            mainDisp.innerHTML += `
+                <div class="item-card">
+                    <img src="${data.img}">
+                    <div class="item-info"><strong>${data.name}</strong><br>${data.cat}</div>
+                </div>`;
+            
+            // Admin Display
+            adminDisp.innerHTML += `
+                <div class="card">
+                    <img src="${data.img}" style="width:100px">
+                    <p>${data.name} | ${data.phone}<br>${data.addr}</p>
+                    <button onclick="del('${key}')" style="background:red; color:white; border:none; padding:5px">Delete</button>
+                </div>`;
+        });
+    });
+
+    function adminLogin() {
+        const p = prompt("Password:");
+        if(p === "787648255") showPage('admin'); else alert("Wrong!");
+    }
+
+    function del(key) { if(confirm("Delete?")) db.ref('posts/'+key).remove(); }
+</script>
+
+</body>
+</html>
